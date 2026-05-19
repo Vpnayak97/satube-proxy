@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>SaTube — Proxy Player</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;-webkit-text-size-adjust:100%}
+:root{
+  --bg:#0f0f0f;--surface:#181818;--surface2:#212121;
+  --border:#2d2d2d;--muted:#aaa;--text:#f1f1f1;
+  --red:#ff0000;--red2:#cc0000;--green:#00c853;
+  --sidebar-w:240px;--header-h:56px;--radius:10px;
+  --t:0.18s ease;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#444;border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:#666}
+
+/* ── HEADER ── */
+#header{position:fixed;top:0;left:0;right:0;height:var(--header-h);background:var(--bg);display:flex;align-items:center;padding:0 12px 0 16px;gap:8px;z-index:300;border-bottom:1px solid var(--border)}
+.h-left{display:flex;align-items:center;gap:4px;min-width:var(--sidebar-w);flex-shrink:0}
+.icon-btn{background:none;border:none;color:var(--text);width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;transition:background var(--t);flex-shrink:0}
+.icon-btn:hover{background:rgba(255,255,255,0.1)}
+.icon-btn svg{width:20px;height:20px;fill:currentColor}
+.logo{display:flex;align-items:center;gap:6px;cursor:pointer;padding:4px 8px;border-radius:6px;text-decoration:none}
+.logo:hover{background:rgba(255,255,255,0.06)}
+.logo-icon{background:var(--red);width:32px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.logo-text{font-size:18px;font-weight:700;letter-spacing:-0.3px;white-space:nowrap}
+.logo-text em{color:var(--red);font-style:normal}
+.h-center{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+.search-form{display:flex;width:100%;max-width:580px}
+.search-form input{flex:1;min-width:0;height:36px;background:#121212;border:1px solid var(--border);border-right:none;border-radius:18px 0 0 18px;padding:0 16px;color:var(--text);font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color var(--t)}
+.search-form input:focus{border-color:#1a73e8}
+.search-form input::placeholder{color:#666}
+.search-form .srch-btn{height:36px;width:52px;flex-shrink:0;background:#272727;border:1px solid var(--border);border-radius:0 18px 18px 0;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--t)}
+.search-form .srch-btn:hover{background:#3a3a3a}
+.search-form .srch-btn svg{width:17px;height:17px;fill:currentColor}
+.h-right{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:8px}
+.proxy-badge{display:flex;align-items:center;gap:5px;background:rgba(0,200,83,0.1);border:1px solid rgba(0,200,83,0.3);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--green);white-space:nowrap;font-weight:600}
+.proxy-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.avatar-btn{width:32px;height:32px;border-radius:50%;background:var(--red);border:none;color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;display:flex;align-items:center;justify-content:center}
+
+/* ── LAYOUT ── */
+#layout{display:flex;padding-top:var(--header-h);min-height:100vh}
+#sidebar{position:fixed;top:var(--header-h);left:0;width:var(--sidebar-w);height:calc(100vh - var(--header-h));overflow-y:auto;padding:12px 0 32px;background:var(--bg);z-index:200;transition:transform var(--t)}
+#sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:190}
+#sidebar-backdrop.visible{display:block}
+#sidebar.closed{transform:translateX(-100%)}
+.nav-item{display:flex;align-items:center;gap:20px;padding:9px 20px;border-radius:10px;margin:0 8px;cursor:pointer;font-size:14px;font-family:'Inter',sans-serif;background:none;border:none;color:var(--text);width:calc(100% - 16px);text-align:left;transition:background var(--t)}
+.nav-item:hover{background:rgba(255,255,255,0.08)}
+.nav-item.active{background:rgba(255,255,255,0.1);font-weight:600}
+.nav-item svg{width:20px;height:20px;fill:currentColor;flex-shrink:0}
+.nav-divider{border:none;border-top:1px solid #222;margin:8px 0}
+.nav-section{padding:8px 20px 4px;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+#main{flex:1;margin-left:var(--sidebar-w);min-width:0;transition:margin var(--t)}
+
+/* ── CHIPS ── */
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none;margin-bottom:4px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;padding:6px 14px;border-radius:8px;background:var(--surface2);border:none;color:var(--text);font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;transition:background var(--t),color var(--t);white-space:nowrap}
+.chip:hover{background:#3a3a3a}
+.chip.active{background:var(--text);color:var(--bg);font-weight:600}
+
+/* ── ADD VIDEO ── */
+.add-strip{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;margin-bottom:20px;flex-wrap:wrap}
+.add-strip input{flex:1;min-width:200px;background:#111;border:1px solid var(--border);border-radius:8px;padding:8px 14px;color:var(--text);font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color var(--t)}
+.add-strip input:focus{border-color:#1a73e8}
+.add-strip input::placeholder{color:#555}
+.add-btn{background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;white-space:nowrap;transition:background var(--t)}
+.add-btn:hover{background:var(--red2)}
+.add-feedback{font-size:12px;color:var(--green);display:none;white-space:nowrap}
+
+/* ── GRID ── */
+#home-page{padding:20px 24px}
+.video-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px 16px;margin-top:4px}
+.video-card{cursor:pointer;border-radius:var(--radius);overflow:hidden;transition:transform var(--t)}
+.video-card:hover{transform:translateY(-2px)}
+.thumb-box{position:relative;width:100%;padding-bottom:56.25%;background:#1a1a1a;border-radius:var(--radius);overflow:hidden}
+.thumb-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .2s}
+.thumb-box img.loading-img{opacity:0}
+.thumb-emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;background:#1a1a1a;display:none}
+.duration{position:absolute;bottom:6px;right:8px;background:rgba(0,0,0,.85);color:#fff;font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px}
+.card-meta{display:flex;gap:12px;padding:10px 4px 0}
+.ch-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;margin-top:2px}
+.card-info{flex:1;min-width:0}
+.card-title{font-size:14px;font-weight:500;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
+.card-ch{font-size:12px;color:var(--muted);margin-bottom:2px}
+.card-stats{font-size:12px;color:var(--muted)}
+
+/* ── SEARCH PAGE ── */
+#search-page{padding:20px 24px;display:none}
+.search-heading{font-size:16px;font-weight:600;margin-bottom:20px;color:var(--muted)}
+.search-heading span{color:var(--text)}
+.result-card{display:flex;gap:16px;cursor:pointer;padding:12px;border-radius:var(--radius);transition:background var(--t)}
+.result-card:hover{background:var(--surface)}
+.result-thumb{width:180px;flex-shrink:0;position:relative;border-radius:8px;overflow:hidden;background:#1a1a1a}
+.result-thumb::before{content:'';display:block;padding-bottom:56.25%}
+.result-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.result-thumb .duration{position:absolute;bottom:4px;right:6px}
+.result-info{flex:1;min-width:0;padding-top:2px}
+.result-title{font-size:15px;font-weight:500;line-height:1.4;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.result-ch{font-size:13px;color:var(--muted);margin-bottom:4px}
+.result-stats{font-size:12px;color:var(--muted)}
+.no-results{text-align:center;padding:60px 20px;color:var(--muted)}
+.no-results .nr-icon{font-size:48px;margin-bottom:16px}
+.no-results h3{font-size:18px;color:var(--text);margin-bottom:8px}
+.no-results p{font-size:14px;line-height:1.6;max-width:460px;margin:0 auto}
+
+/* ── PLAYER ── */
+#player-page{padding:20px 24px;display:none}
+.player-layout{display:flex;gap:24px;align-items:flex-start}
+.player-left{flex:1;min-width:0}
+.player-frame-box{position:relative;width:100%;padding-bottom:56.25%;background:#000;border-radius:var(--radius);overflow:hidden}
+.player-frame-box iframe{position:absolute;inset:0;width:100%;height:100%;border:none}
+.player-title{font-size:18px;font-weight:600;line-height:1.4;margin:14px 0 10px}
+.player-actions-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.player-views{font-size:13px;color:var(--muted);margin-right:auto}
+.pill-btn{display:flex;align-items:center;gap:6px;background:var(--surface2);border:none;border-radius:999px;padding:7px 14px;color:var(--text);font-size:13px;font-weight:500;font-family:'Inter',sans-serif;cursor:pointer;transition:background var(--t);flex-shrink:0}
+.pill-btn:hover{background:#333}
+.pill-btn svg{width:16px;height:16px;fill:currentColor}
+.split-left{border-radius:999px 0 0 999px;border-right:1px solid #3a3a3a}
+.split-right{border-radius:0 999px 999px 0;padding:7px 12px}
+.proxy-info-strip{display:flex;align-items:center;gap:8px;background:rgba(0,200,83,0.06);border:1px solid rgba(0,200,83,0.2);border-radius:8px;padding:9px 14px;margin:12px 0;font-size:12px;color:var(--green);font-weight:500}
+.ch-strip{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:12px}
+.ch-big{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;flex-shrink:0}
+.ch-name{font-size:14px;font-weight:600}
+.ch-subs{font-size:12px;color:var(--muted)}
+.sub-btn{margin-left:auto;background:#fff;color:#0f0f0f;border:none;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;flex-shrink:0}
+.sub-btn:hover{background:#e0e0e0}
+.desc-box{background:var(--surface);border-radius:var(--radius);padding:14px 16px}
+.desc-meta{font-size:13px;font-weight:600;margin-bottom:8px}
+.desc-text{font-size:13px;color:var(--muted);line-height:1.6}
+.up-next{width:380px;flex-shrink:0}
+.up-next-label{font-size:15px;font-weight:600;margin-bottom:12px}
+.mini-card{display:flex;gap:8px;cursor:pointer;border-radius:8px;padding:6px;transition:background var(--t)}
+.mini-card:hover{background:var(--surface)}
+.mini-thumb{position:relative;width:160px;height:90px;flex-shrink:0;border-radius:6px;overflow:hidden;background:#1a1a1a}
+.mini-thumb img{width:100%;height:100%;object-fit:cover}
+.mini-dur{position:absolute;bottom:3px;right:5px;background:rgba(0,0,0,.85);color:#fff;font-size:10px;font-weight:600;padding:1px 4px;border-radius:3px}
+.mini-info{flex:1;min-width:0;padding-top:2px}
+.mini-title{font-size:13px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
+.mini-ch{font-size:12px;color:var(--muted)}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#212121;border:1px solid #333;border-radius:8px;padding:11px 20px;font-size:13px;font-weight:500;z-index:999;transition:transform .3s ease;pointer-events:none;white-space:nowrap}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast.error{border-color:rgba(255,80,80,.5);color:#ff8080}
+#toast.success{border-color:rgba(0,200,83,.4);color:var(--green)}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1100px){.up-next{width:320px}.mini-thumb{width:130px;height:73px}}
+@media(max-width:820px){
+  #sidebar{transform:translateX(-100%)}
+  #sidebar.open{transform:translateX(0)}
+  #main{margin-left:0}
+  .player-layout{flex-direction:column}
+  .up-next{width:100%}
+  .video-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  .h-left{min-width:unset}
+}
+@media(max-width:600px){
+  #home-page,#player-page,#search-page{padding:14px 12px}
+  .video-grid{grid-template-columns:1fr 1fr;gap:12px 8px}
+  .card-title{font-size:13px}
+  .player-title{font-size:16px}
+  .result-thumb{width:130px}
+  .result-title{font-size:14px}
+  .proxy-badge span{display:none}
+}
+@media(max-width:420px){
+  .video-grid{grid-template-columns:1fr}
+  .logo-text{display:none}
+  .result-card{flex-direction:column}
+  .result-thumb{width:100%}
+  .result-thumb::before{padding-bottom:56.25%}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header id="header">
+  <div class="h-left">
+    <button class="icon-btn" id="menu-btn" aria-label="Toggle sidebar">
+      <svg viewBox="0 0 24 24"><rect y="4" width="24" height="2" rx="1"/><rect y="11" width="24" height="2" rx="1"/><rect y="18" width="24" height="2" rx="1"/></svg>
+    </button>
+    <div class="logo" onclick="showHome()">
+      <div class="logo-icon">📡</div>
+      <span class="logo-text">Sa<em>Tube</em></span>
+    </div>
+  </div>
+
+  <div class="h-center">
+    <form class="search-form" onsubmit="handleSearch(event)">
+      <input id="search-input" type="text" placeholder="Paste YouTube URL / video ID, or search by title…" autocomplete="off" spellcheck="false"/>
+      <button type="submit" class="srch-btn" aria-label="Search">
+        <svg viewBox="0 0 24 24"><path d="M21.71 20.29l-3.4-3.39A8 8 0 1 0 17.3 18.3l3.4 3.4a1 1 0 0 0 1.41-1.41zM11 17a6 6 0 1 1 0-12 6 6 0 0 1 0 12z"/></svg>
+      </button>
+    </form>
+  </div>
+
+  <div class="h-right">
+    <div class="proxy-badge"><div class="proxy-dot"></div><span>PROXY ON</span></div>
+    <button class="avatar-btn">S</button>
+  </div>
+</header>
+
+<!-- SIDEBAR BACKDROP -->
+<div id="sidebar-backdrop" onclick="closeSidebar()"></div>
+
+<div id="layout">
+  <!-- Sidebar -->
+  <nav id="sidebar">
+    <button class="nav-item active" id="nav-home" onclick="showHome()">
+      <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home
+    </button>
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>Subscriptions
+    </button>
+    <hr class="nav-divider"/>
+    <div class="nav-section">Library</div>
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7A7 7 0 0 1 5 12c0-2.28 1.09-4.3 2.58-5.42L6.17 5.17A8.932 8.932 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></svg>History
+    </button>
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M14 10H2v2h12v-2zm0-4H2v2h12V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM2 16h8v-2H2v2z"/></svg>Watch Later
+    </button>
+    <hr class="nav-divider"/>
+    <div class="nav-section">Proxy</div>
+    <button class="nav-item" style="opacity:.65;pointer-events:none;font-size:12px">
+      <svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
+      Browser → Proxy → YT
+    </button>
+  </nav>
+
+  <main id="main">
+
+    <!-- HOME PAGE -->
+    <div id="home-page">
+      <div class="chips" id="chips">
+        <button class="chip active" data-cat="all">All</button>
+        <button class="chip" data-cat="music">Music</button>
+        <button class="chip" data-cat="viral">Viral</button>
+        <button class="chip" data-cat="edu">Education</button>
+        <button class="chip" data-cat="gaming">Gaming</button>
+        <button class="chip" data-cat="comedy">Comedy</button>
+      </div>
+
+      <div class="add-strip">
+        <input id="add-input" type="text" placeholder="Add any YouTube URL or video ID to the grid…"/>
+        <button class="add-btn" onclick="addVideoToGrid()">+ Add</button>
+        <span class="add-feedback" id="add-feedback">✓ Added!</span>
+      </div>
+
+      <div class="video-grid" id="video-grid"></div>
+    </div>
+
+    <!-- SEARCH RESULTS PAGE -->
+    <div id="search-page">
+      <div class="search-heading">Results for <span id="search-term-display"></span></div>
+      <div id="search-results-list"></div>
+    </div>
+
+    <!-- PLAYER PAGE -->
+    <div id="player-page">
+      <div class="player-layout">
+        <div class="player-left">
+          <div class="player-frame-box">
+            <iframe id="yt-frame" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
+          </div>
+
+          <h1 class="player-title" id="p-title">Loading…</h1>
+
+          <div class="player-actions-row">
+            <span class="player-views" id="p-views"></span>
+            <div style="display:flex">
+              <button class="pill-btn split-left">
+                <svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+                Like
+              </button>
+              <button class="pill-btn split-right">
+                <svg viewBox="0 0 24 24"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+              </button>
+            </div>
+            <button class="pill-btn">
+              <svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>
+              Share
+            </button>
+          </div>
+
+          <div class="proxy-info-strip">
+            <div class="proxy-dot"></div>
+            &nbsp;Fetched via proxy server — Sophos only sees your server domain, not YouTube
+          </div>
+
+          <div class="ch-strip">
+            <div class="ch-big" id="p-ch-avatar">Y</div>
+            <div>
+              <div class="ch-name" id="p-ch-name">Channel</div>
+              <div class="ch-subs" id="p-ch-subs"></div>
+            </div>
+            <button class="sub-btn">Subscribe</button>
+          </div>
+
+          <div class="desc-box">
+            <div class="desc-meta" id="p-desc-meta"></div>
+            <div class="desc-text">Playing via SaTube proxy — your browser talks to the proxy server, the proxy fetches from YouTube, and the response is forwarded back. Sophos only sees the proxy domain.</div>
+          </div>
+        </div>
+
+        <div class="up-next">
+          <div class="up-next-label">Up next</div>
+          <div id="up-next-list"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ── DATA ── */
+const DEFAULT_VIDEOS=[
+  {id:'dQw4w9WgXcQ',title:'Rick Astley - Never Gonna Give You Up',ch:'Rick Astley',subs:'3.2M',views:'1.5B views',ago:'35 years ago',dur:'3:33',col:'#c62828',cat:'music'},
+  {id:'jNQXAC9IVRw',title:'Me at the zoo — the first YouTube video',ch:'jawed',subs:'3.1M',views:'314M views',ago:'19 years ago',dur:'0:19',col:'#1565c0',cat:'viral'},
+  {id:'9bZkp7q19f0',title:'PSY - GANGNAM STYLE M/V',ch:'officialpsy',subs:'17.4M',views:'5.3B views',ago:'12 years ago',dur:'4:12',col:'#6a1b9a',cat:'music'},
+  {id:'QH2-TGUlwu4',title:'Nyan Cat [original]',ch:'saraj00n',subs:'1.2M',views:'213M views',ago:'13 years ago',dur:'3:37',col:'#00897b',cat:'viral'},
+  {id:'kJQP7kiw5Fk',title:'Luis Fonsi - Despacito ft. Daddy Yankee',ch:'Luis Fonsi',subs:'32.6M',views:'8.4B views',ago:'7 years ago',dur:'4:41',col:'#e65100',cat:'music'},
+  {id:'fJ9rUzIMcZQ',title:'Queen - Bohemian Rhapsody (Remastered)',ch:'Queen Official',subs:'22M',views:'1.9B views',ago:'10 years ago',dur:'5:55',col:'#ad1457',cat:'music'},
+  {id:'JGwWNGJdvx8',title:'Ed Sheeran - Shape of You',ch:'Ed Sheeran',subs:'55.6M',views:'5.9B views',ago:'7 years ago',dur:'3:54',col:'#bf360c',cat:'music'},
+  {id:'YQHsXMglC9A',title:'Adele - Hello (Official Music Video)',ch:'Adele',subs:'35.7M',views:'3.5B views',ago:'8 years ago',dur:'6:07',col:'#212121',cat:'music'},
+  {id:'OPf0YbXqDm0',title:'Mark Ronson - Uptown Funk ft. Bruno Mars',ch:'Mark Ronson',subs:'5.2M',views:'5.1B views',ago:'9 years ago',dur:'4:00',col:'#e53935',cat:'music'},
+  {id:'7wtfhZwyrcc',title:'BTS - Dynamite',ch:'HYBE LABELS',subs:'78.2M',views:'1.8B views',ago:'4 years ago',dur:'3:20',col:'#1a237e',cat:'music'},
+  {id:'RgKAFK5djSk',title:'Wiz Khalifa - See You Again ft. Charlie Puth',ch:'WizKhalifaVEVO',subs:'29M',views:'6.1B views',ago:'9 years ago',dur:'3:51',col:'#455a64',cat:'music'},
+  {id:'hT_nvWreIhg',title:'OneRepublic - Counting Stars',ch:'OneRepublic',subs:'14.3M',views:'3.9B views',ago:'10 years ago',dur:'4:44',col:'#37474f',cat:'music'},
+];
+let USER_VIDEOS=[];
+try{const s=sessionStorage.getItem('satube_extra');if(s)USER_VIDEOS=JSON.parse(s);}catch(_){}
+const allVideos=()=>[...DEFAULT_VIDEOS,...USER_VIDEOS];
+let currentCat='all';
+
+/* ── SIDEBAR ── */
+const sidebar=document.getElementById('sidebar');
+const backdrop=document.getElementById('sidebar-backdrop');
+const isDesktop=()=>window.innerWidth>820;
+
+function closeSidebar(){
+  if(!isDesktop()){sidebar.classList.remove('open');backdrop.classList.remove('visible');}
+}
+function toggleSidebar(){
+  if(isDesktop()){
+    const main=document.getElementById('main');
+    if(sidebar.classList.contains('closed')){
+      sidebar.classList.remove('closed');
+      main.style.marginLeft='var(--sidebar-w)';
+    } else {
+      sidebar.classList.add('closed');
+      main.style.marginLeft='0';
+    }
+  } else {
+    if(sidebar.classList.contains('open')){closeSidebar();}
+    else{sidebar.classList.add('open');backdrop.classList.add('visible');}
+  }
+}
+document.getElementById('menu-btn').addEventListener('click',toggleSidebar);
+window.addEventListener('resize',()=>{if(isDesktop())backdrop.classList.remove('visible');});
+
+/* ── ROUTING ── */
+function getVidFromUrl(){return new URLSearchParams(window.location.search).get('v');}
+function setVidParam(id){
+  const u=new URL(window.location.href);
+  if(id)u.searchParams.set('v',id);else u.searchParams.delete('v');
+  history.pushState({videoId:id},'',u);
+}
+
+/* ── PAGE SWITCHING ── */
+function setPage(name){
+  document.getElementById('home-page').style.display  =name==='home'  ?'block':'none';
+  document.getElementById('search-page').style.display=name==='search'?'block':'none';
+  document.getElementById('player-page').style.display=name==='player'?'block':'none';
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(name==='home')document.getElementById('nav-home').classList.add('active');
+  if(!isDesktop())closeSidebar();
+}
+
+function showHome(pushState=true){
+  setPage('home');renderGrid(currentCat);
+  document.getElementById('yt-frame').src='';
+  document.title='SaTube';
+  if(pushState)setVidParam(null);
+}
+
+/* ── GRID ── */
+function renderGrid(cat='all'){
+  const all=allVideos();
+  const list=cat==='all'?all:all.filter(v=>v.cat===cat);
+  const grid=document.getElementById('video-grid');
+  if(!list.length){
+    grid.innerHTML='<div style="grid-column:1/-1;color:var(--muted);padding:40px 0;text-align:center">No videos in this category.</div>';return;
+  }
+  grid.innerHTML=list.map(v=>`
+    <div class="video-card" onclick="playVideo('${esc(v.id)}')">
+      <div class="thumb-box">
+        <img class="loading-img"
+          src="/api/thumbnail?videoId=${esc(v.id)}"
+          alt="${esc(v.title)}" loading="lazy"
+          onload="this.classList.remove('loading-img')"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+        <div class="thumb-emoji">▶</div>
+        <span class="duration">${esc(v.dur||'')}</span>
+      </div>
+      <div class="card-meta">
+        <div class="ch-avatar" style="background:${esc(v.col)}">${esc(v.ch[0])}</div>
+        <div class="card-info">
+          <div class="card-title">${esc(v.title)}</div>
+          <div class="card-ch">${esc(v.ch)}</div>
+          <div class="card-stats">${[v.views,v.ago].filter(Boolean).join(' · ')}</div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+document.querySelectorAll('.chip').forEach(c=>{
+  c.addEventListener('click',()=>{
+    document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    currentCat=c.dataset.cat||'all';
+    renderGrid(currentCat);
+  });
+});
+
+/* ── ADD VIDEO ── */
+async function addVideoToGrid(){
+  const inp=document.getElementById('add-input');
+  const val=inp.value.trim();
+  if(!val)return;
+  const id=extractVideoId(val);
+  if(!id){showToast('Could not find a YouTube video ID in that input','error');return;}
+  if(allVideos().some(v=>v.id===id)){showToast('Already in grid!','error');return;}
+
+  let title=`Video: ${id}`,ch='YouTube',col=randColor();
+  try{
+    const r=await fetch(`/api/info?videoId=${id}`);
+    if(r.ok){const d=await r.json();if(d.title)title=d.title;if(d.author_name)ch=d.author_name;}
+  }catch(_){}
+
+  USER_VIDEOS.push({id,title,ch,subs:'',views:'',ago:'Just added',dur:'',col,cat:'all'});
+  try{sessionStorage.setItem('satube_extra',JSON.stringify(USER_VIDEOS));}catch(_){}
+  inp.value='';
+  renderGrid(currentCat);
+  const fb=document.getElementById('add-feedback');
+  fb.style.display='inline';setTimeout(()=>fb.style.display='none',2500);
+  showToast(`Added: ${title.slice(0,50)}${title.length>50?'…':''}`, 'success');
+}
+document.getElementById('add-input').addEventListener('keydown',e=>{if(e.key==='Enter')addVideoToGrid();});
+
+function randColor(){
+  return['#c62828','#1565c0','#6a1b9a','#00695c','#e65100','#37474f','#ad1457','#bf360c'][Math.floor(Math.random()*8)];
+}
+
+/* ── SEARCH ── */
+function handleSearch(e){
+  if(e)e.preventDefault();
+  const val=document.getElementById('search-input').value.trim();
+  if(!val)return;
+
+  // URL or bare ID → play immediately
+  const id=extractVideoId(val);
+  if(id){
+    document.getElementById('search-input').value='';
+    playVideo(id);
+    return;
+  }
+
+  // Keyword search in local list
+  const q=val.toLowerCase();
+  const results=allVideos().filter(v=>
+    v.title.toLowerCase().includes(q)||v.ch.toLowerCase().includes(q)
+  );
+
+  setPage('search');
+  document.getElementById('search-term-display').textContent=`"${val}"`;
+  document.title=`Search: ${val} — SaTube`;
+
+  const list=document.getElementById('search-results-list');
+  if(!results.length){
+    list.innerHTML=`
+      <div class="no-results">
+        <div class="nr-icon">🔍</div>
+        <h3>No results for "${esc(val)}"</h3>
+        <p>We searched your video library but found nothing matching that title or channel. To play any YouTube video, paste its full URL or 11-character video ID directly into the search bar.</p>
+      </div>`;
+    return;
+  }
+
+  list.innerHTML=results.map(v=>`
+    <div class="result-card" onclick="playVideo('${esc(v.id)}')">
+      <div class="result-thumb">
+        <img src="/api/thumbnail?videoId=${esc(v.id)}" alt="${esc(v.title)}" loading="lazy" onerror="this.style.opacity=.3"/>
+        <span class="duration">${esc(v.dur||'')}</span>
+      </div>
+      <div class="result-info">
+        <div class="result-title">${esc(v.title)}</div>
+        <div class="result-ch">${esc(v.ch)}</div>
+        <div class="result-stats">${[v.views,v.ago].filter(Boolean).join(' · ')}</div>
+      </div>
+    </div>`).join('');
+}
+
+/* ── PLAYER ── */
+async function playVideo(videoId,pushState=true){
+  setPage('player');
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(pushState)setVidParam(videoId);
+
+  document.getElementById('yt-frame').src=
+    `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1`;
+
+  const local=allVideos().find(v=>v.id===videoId);
+  document.getElementById('p-title').textContent    =local?.title||`Video: ${videoId}`;
+  document.getElementById('p-views').textContent    =local?`${local.views} · ${local.ago}`:'';
+  document.getElementById('p-ch-name').textContent  =local?.ch||'Channel';
+  document.getElementById('p-ch-subs').textContent  =local?.subs||'';
+  document.getElementById('p-ch-avatar').textContent=(local?.ch||'Y')[0];
+  document.getElementById('p-ch-avatar').style.background=local?.col||'#c62828';
+  document.getElementById('p-desc-meta').textContent=local?`${local.views} · ${local.ago}`:'';
+  document.title=`${local?.title||videoId} — SaTube`;
+  renderUpNext(videoId);
+
+  try{
+    const r=await fetch(`/api/info?videoId=${videoId}`);
+    if(r.ok){
+      const d=await r.json();
+      if(d.title){document.getElementById('p-title').textContent=d.title;document.title=d.title+' — SaTube';}
+      if(d.author_name)document.getElementById('p-ch-name').textContent=d.author_name;
+      document.getElementById('p-desc-meta').textContent='Metadata fetched via proxy ✓';
+    }
+  }catch(_){}
+}
+
+function renderUpNext(curId){
+  const list=document.getElementById('up-next-list');
+  list.innerHTML=allVideos().filter(v=>v.id!==curId).slice(0,10).map(v=>`
+    <div class="mini-card" onclick="playVideo('${esc(v.id)}')">
+      <div class="mini-thumb">
+        <img src="/api/thumbnail?videoId=${esc(v.id)}" alt="${esc(v.title)}" loading="lazy" onerror="this.style.opacity=.3"/>
+        <span class="mini-dur">${esc(v.dur||'')}</span>
+      </div>
+      <div class="mini-info">
+        <div class="mini-title">${esc(v.title)}</div>
+        <div class="mini-ch">${esc(v.ch)}</div>
+        <div class="mini-ch">${esc(v.views||'')}</div>
+      </div>
+    </div>`).join('');
+}
+
+/* ── TOAST ── */
+let toastTmr;
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='show '+type;
+  clearTimeout(toastTmr);
+  toastTmr=setTimeout(()=>t.className='',3200);
+}
+
+/* ── UTILS ── */
+function extractVideoId(input){
+  if(!input)return null;
+  input=input.trim();
+  if(/^[a-zA-Z0-9_-]{11}$/.test(input))return input;
+  try{
+    const u=new URL(input);
+    if(u.hostname==='youtu.be')return u.pathname.slice(1).split(/[?&]/)[0];
+    if(u.hostname.includes('youtube.com'))
+      return u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).find(p=>p.length===11)||null;
+  }catch(_){}
+  return null;
+}
+function esc(s){
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ── KEYBOARD ── */
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();document.getElementById('search-input').focus();}
+  if(e.key==='Escape'){closeSidebar();document.getElementById('search-input').blur();}
+});
+
+/* ── BOOT ── */
+window.addEventListener('DOMContentLoaded',()=>{
+  renderGrid();
+  const startId=getVidFromUrl();
+  if(startId)playVideo(startId,false);
+  else setPage('home');
+});
+window.addEventListener('popstate',e=>{
+  const id=(e.state&&e.state.videoId)||getVidFromUrl();
+  if(id)playVideo(id,false);else showHome(false);
+});
+</script>
+</body>
+</html>
