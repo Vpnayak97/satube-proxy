@@ -3,13 +3,14 @@ const cors = require("cors");
 const https = require("https");
 const http = require("http");
 const url = require("url");
-
+const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3001;
 
 // Allow all origins (your frontend domain)
 app.use(cors({ origin: "*" }));
 app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
 
 // ─── Helper: fetch a URL and pipe to response ───────────────────────────────
 function proxyFetch(targetUrl, res, extraHeaders = {}) {
@@ -97,15 +98,10 @@ app.get("/api/proxy", (req, res) => {
 
 // ─── Route 4: Health check ────────────────────────────────────────────────────
 app.get("/", (req, res) => {
-  res.json({
-    status: "🟢 YouTube Proxy Server Running",
-    routes: {
-      info: "/api/info?videoId=<id>",
-      thumbnail: "/api/thumbnail?videoId=<id>",
-      proxy: "/api/proxy?url=<youtube-url>",
-    },
-    demo: "This server acts as a proxy between your browser and YouTube.",
-  });
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
 app.listen(PORT, () => {
