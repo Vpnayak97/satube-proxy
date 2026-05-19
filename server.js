@@ -71,7 +71,7 @@ app.get("/api/thumbnail", (req, res) => {
   const { videoId } = req.query;
   if (!videoId) return res.status(400).json({ error: "videoId required" });
 
-  const thumbUrl = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
+ const thumbUrl = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   proxyFetch(thumbUrl, res);
 });
 
@@ -95,12 +95,51 @@ app.get("/api/proxy", (req, res) => {
 
   proxyFetch(targetUrl, res);
 });
+app.get("/api/search", async (req, res) => {
+  const q = req.query.q;
+  if (!q) return res.status(400).json({ error: "query required" });
 
+  const target = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+
+  https.get(target, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+      "Accept-Language": "en-US,en;q=0.9",
+    }
+  }, (ytRes) => {
+    // Follow redirects
+    if ([301, 302, 303, 307, 308].includes(ytRes.statusCode) && ytRes.headers.location) {
+      ytRes.resume();
+      return res.redirect(ytRes.headers.location);
+    }
+
+    let data = "";
+    ytRes.on("data", chunk => data += chunk);
+    ytRes.on("end", () => {
+      const videos = [];
+      // Use a fresh regex each call (no shared lastIndex issue)
+      const regex = /"videoId":"([a-zA-Z0-9_-]{11})"[^}]*?"title":\{"runs":\[\{"text":"(.*?)"/g;
+      let match;
+      while ((match = regex.exec(data)) !== null) {
+        const id = match[1];
+        const title = match[2].replace(/\\u0026/g, '&').replace(/\\/g, '');
+        if (!videos.find(v => v.id === id)) {
+          videos.push({ id, title });
+        }
+        if (videos.length >= 20) break;
+      }
+      res.json(videos);
+    });
+  }).on("error", err => {
+    console.error("Search error:", err.message);
+    res.status(500).json({ error: err.message });
+  });
+});
 // ─── Route 4: Health check ────────────────────────────────────────────────────
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
-app.get("*", (req, res) => {
+app.get(/^\/(?!api).*/, (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 

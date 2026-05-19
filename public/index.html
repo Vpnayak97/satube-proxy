@@ -468,7 +468,7 @@ function randColor(){
 }
 
 /* ── SEARCH ── */
-function handleSearch(e){
+async function handleSearch(e){
   if(e)e.preventDefault();
   const val=document.getElementById('search-input').value.trim();
   if(!val)return;
@@ -481,11 +481,18 @@ function handleSearch(e){
     return;
   }
 
-  // Keyword search in local list
-  const q=val.toLowerCase();
-  const results=allVideos().filter(v=>
-    v.title.toLowerCase().includes(q)||v.ch.toLowerCase().includes(q)
-  );
+  let results=[];
+  try{
+    const response = await fetch(`/api/search?q=${encodeURIComponent(val)}`);
+    if(!response.ok) throw new Error('Server error '+response.status);
+    results = await response.json();
+  } catch(err){
+    showToast('Search failed: '+err.message,'error');
+    return;
+  }
+
+  const response = await fetch(`/api/search?q=${encodeURIComponent(val)}`);
+  const results = await response.json();
 
   setPage('search');
   document.getElementById('search-term-display').textContent=`"${val}"`;
@@ -493,28 +500,21 @@ function handleSearch(e){
 
   const list=document.getElementById('search-results-list');
   if(!results.length){
-    list.innerHTML=`
-      <div class="no-results">
-        <div class="nr-icon">🔍</div>
-        <h3>No results for "${esc(val)}"</h3>
-        <p>We searched your video library but found nothing matching that title or channel. To play any YouTube video, paste its full URL or 11-character video ID directly into the search bar.</p>
-      </div>`;
-    return;
+    list.innerHTML=`<div class="no-results"><div class="nr-icon">🔍</div><h3>No results found</h3><p>Try a different search term or paste a YouTube URL directly.</p></div>`;
+  } else {
+    list.innerHTML=results.map(v=>`
+      <div class="result-card" onclick="playVideo('${esc(v.id)}')">
+        <div class="result-thumb">
+          <img src="/api/thumbnail?videoId=${esc(v.id)}" alt="${esc(v.title)}" loading="lazy" onerror="this.style.opacity=.3"/>
+          <span class="duration">${esc(v.dur||'')}</span>
+        </div>
+        <div class="result-info">
+          <div class="result-title">${esc(v.title)}</div>
+          <div class="result-ch">${esc(v.ch||'YouTube')}</div>
+          <div class="result-stats">${[v.views,v.ago].filter(Boolean).join(' · ')}</div>
+        </div>
+      </div>`).join('');
   }
-
-  list.innerHTML=results.map(v=>`
-    <div class="result-card" onclick="playVideo('${esc(v.id)}')">
-      <div class="result-thumb">
-        <img src="/api/thumbnail?videoId=${esc(v.id)}" alt="${esc(v.title)}" loading="lazy" onerror="this.style.opacity=.3"/>
-        <span class="duration">${esc(v.dur||'')}</span>
-      </div>
-      <div class="result-info">
-        <div class="result-title">${esc(v.title)}</div>
-        <div class="result-ch">${esc(v.ch)}</div>
-        <div class="result-stats">${[v.views,v.ago].filter(Boolean).join(' · ')}</div>
-      </div>
-    </div>`).join('');
-}
 
 /* ── PLAYER ── */
 async function playVideo(videoId,pushState=true){
